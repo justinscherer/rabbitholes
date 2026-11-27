@@ -55,6 +55,8 @@ const isLoggedIn = computed(() => user.value !== 'logged-out')
 /* Prototype settings: show or hide each module. Both show on every load. */
 const showTrail = ref(true)
 const showPaths = ref(true)
+/** "Other readers' paths" stays out of the desktop sidebar for now. */
+const PATHS_IN_SIDEBAR = false
 /** Let the reader start a sub-path from any step in the trail. Off by default. */
 const branching = ref(false)
 
@@ -144,8 +146,21 @@ function titleFromQuery(): string | null {
   return raw ? raw.replace(/_/g, ' ') : null
 }
 
-const { steps, trail, depth, current, ended, offPath, revisited, article, visit, setLinks, end, start } =
-  useRabbitHole(titleFromQuery() ?? START_ARTICLE, branching)
+const {
+  steps,
+  trail,
+  depth,
+  current,
+  ended,
+  offPath,
+  revisited,
+  article,
+  visit,
+  extend,
+  setLinks,
+  end,
+  start,
+} = useRabbitHole(titleFromQuery() ?? START_ARTICLE, branching)
 
 const { paths } = useClickstream(article)
 /** The step before this one in the reader's own trail, to compare with everyone else's. */
@@ -346,6 +361,20 @@ function revisit(index: number) {
   goTo(trail.value[index], { step: index })
 }
 
+/*
+ * "Read more" on a card explored in the map: the cards that led there join
+ * the trail from the step they bloomed from, and the reader goes to the last.
+ */
+function exploreTo(from: number, titles: string[]) {
+  extend(from, titles)
+  goTo(titles[titles.length - 1])
+}
+
+/* The same from a saved rabbit hole: just go there (saved holes don't change). */
+function exploreFromSaved(_from: number, titles: string[]) {
+  goTo(titles[titles.length - 1])
+}
+
 /* ── Table of contents: the article's h2 sections, with the one in view marked ── */
 const tocSections = ref<TocSection[]>([])
 const activeSection = ref<string | null>(null)
@@ -512,6 +541,7 @@ function onArticleClick(event: MouseEvent) {
             :ended="false"
             :saved="savedArticles"
             @revisit="openSavedStep"
+            @explore="exploreFromSaved"
             @hide="hideSavedHole"
             @share="shareSaved"
             @start="startFromSaved"
@@ -528,12 +558,13 @@ function onArticleClick(event: MouseEvent) {
             :saved="savedArticles"
             hideable
             @revisit="revisit"
+            @explore="exploreTo"
             @end="requestStop"
             @start="start"
             @hide="showTrail = false"
           />
           <CommonPaths
-            v-if="showPaths && !savedHole"
+            v-if="PATHS_IN_SIDEBAR && showPaths && !savedHole"
             hideable
             :paths="paths"
             :came-from="cameFrom"
@@ -574,6 +605,7 @@ function onArticleClick(event: MouseEvent) {
         :saved="savedArticles"
         :fit="false"
         @revisit="openSavedStep"
+        @explore="exploreFromSaved"
         @hide="hideSavedHole"
         @share="shareSaved"
         @start="startFromSaved"
@@ -590,6 +622,7 @@ function onArticleClick(event: MouseEvent) {
         :saved="savedArticles"
         :fit="false"
         @revisit="revisit"
+        @explore="exploreTo"
         @end="requestStop"
         @start="start"
       />

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { CdxIcon } from '@wikimedia/codex'
-import { cdxIconPlay, cdxIconShare, cdxIconStop } from '@wikimedia/codex-icons'
+import { CdxButton, CdxIcon } from '@wikimedia/codex'
+import { cdxIconMapTrail, cdxIconPlay, cdxIconShare, cdxIconStop } from '@wikimedia/codex-icons'
 
 import type { Step } from './useRabbitHole'
+import TrailMapDialog from './explore/TrailMapDialog.vue'
 
 interface Props {
   /** Module heading. */
@@ -52,7 +53,12 @@ const emit = defineEmits<{
   start: []
   hide: []
   share: []
+  /** "Read more" on an explored card in the map: the articles from step `from` that lead to it. */
+  explore: [from: number, titles: string[]]
 }>()
+
+/** The rabbit hole drawn as an Explore graph, in a large dialog. */
+const mapOpen = ref(false)
 
 /**
  * The step the reader is on — none while they're off the path, unless they
@@ -62,6 +68,9 @@ function isHere(index: number) {
   if (props.offPath) return props.revisited === index
   return index === props.current
 }
+
+/** That step's index for the map (-1: off the path, nowhere on it). */
+const hereIndex = computed(() => (props.offPath ? (props.revisited ?? -1) : props.current))
 
 /*
  * ── Rows ──
@@ -311,7 +320,16 @@ function metaFor(title: string) {
         </li>
       </ol>
       <p v-if="props.steps.length > 1" class="rabbit-hole__depth">
-        {{ props.depth }} {{ props.depth === 1 ? 'link' : 'links' }} deep
+        <CdxButton
+          size="small"
+          weight="quiet"
+          class="rabbit-hole__map"
+          title="Map your rabbit hole"
+          @click="mapOpen = true"
+        >
+          <CdxIcon :icon="cdxIconMapTrail" />
+          {{ props.depth }} {{ props.depth === 1 ? 'link' : 'links' }} deep
+        </CdxButton>
         <button
           v-if="props.readonly"
           type="button"
@@ -323,6 +341,13 @@ function metaFor(title: string) {
           <CdxIcon :icon="cdxIconShare" size="small" />
         </button>
       </p>
+      <TrailMapDialog
+        v-model:open="mapOpen"
+        :steps="props.steps"
+        :current="hereIndex"
+        @read="(index) => emit('revisit', index)"
+        @explore="(from, titles) => emit('explore', from, titles)"
+      />
       <!-- Looking at a saved rabbit hole: start a fresh one of your own from here. -->
       <button
         v-if="props.readonly"
@@ -601,6 +626,11 @@ a.rabbit-hole__label:hover {
 
 .rabbit-hole__share .cdx-icon {
   color: inherit;
+}
+
+/* "N links deep" opens the map: a quiet button whose label lines up with the list. */
+.rabbit-hole__map {
+  margin-left: -5px;
 }
 
 .rabbit-hole__depth {

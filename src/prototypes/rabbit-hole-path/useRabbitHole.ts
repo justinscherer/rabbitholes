@@ -99,6 +99,28 @@ export function useRabbitHole(startArticle: string, branching: Ref<boolean>) {
     current.value = steps.value.length - 1
   }
 
+  /**
+   * Add articles the reader explored in the map to the trail, each reached
+   * from the one before, starting from step `from`; the last becomes where
+   * they are. Already-followed links are stepped onto, not added twice.
+   */
+  function extend(from: number, titles: string[]) {
+    if (ended.value || !titles.length || !steps.value[from]) return
+    let parent = from
+    for (const title of titles) {
+      const existing = steps.value.findIndex((s) => s.parent === parent && s.title === title)
+      if (existing >= 0) {
+        parent = existing
+        continue
+      }
+      steps.value = [...steps.value, { title, parent }]
+      parent = steps.value.length - 1
+    }
+    current.value = parent
+    offPath.value = false
+    revisited.value = null
+  }
+
   function reset() {
     steps.value = [{ title: article.value, parent: null }]
     current.value = 0
@@ -128,6 +150,7 @@ export function useRabbitHole(startArticle: string, branching: Ref<boolean>) {
     revisited,
     article,
     visit,
+    extend,
     setLinks,
     end,
     start,
