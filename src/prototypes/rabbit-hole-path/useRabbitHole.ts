@@ -20,12 +20,22 @@ export interface Step {
   parent: number | null
 }
 
-export function useRabbitHole(startArticle: string, branching: Ref<boolean>) {
-  const steps = ref<Step[]>([{ title: startArticle, parent: null }])
+/**
+ * `seed`: a rabbit hole begun elsewhere (the articles a reader explored on
+ * the portal map, each reached from the one before). When it ends at
+ * `startArticle`, tracking starts on, with those steps already in the trail.
+ */
+export function useRabbitHole(startArticle: string, branching: Ref<boolean>, seed?: string[]) {
+  const seeded = !!seed?.length && seed[seed.length - 1] === startArticle
+  const steps = ref<Step[]>(
+    seeded
+      ? seed!.map((title, i) => ({ title, parent: i ? i - 1 : null }))
+      : [{ title: startArticle, parent: null }],
+  )
   /** Index into `steps` of the reader's place on the path. */
-  const current = ref(0)
-  /** Tracking off: no trail until the reader selects Start. Every visit starts off. */
-  const ended = ref(true)
+  const current = ref(seeded ? seed!.length - 1 : 0)
+  /** Tracking off: no trail until the reader selects Start (or arrives with a seeded trail). */
+  const ended = ref(!seeded)
   /** The reader is somewhere the current step doesn't link to. */
   const offPath = ref(false)
   /**
@@ -82,7 +92,8 @@ export function useRabbitHole(startArticle: string, branching: Ref<boolean>) {
     }
     if (offPath.value) {
       // Moved on from the step they went back to: just off the path now.
-      if (revisited.value !== null && steps.value[revisited.value]?.title !== title) revisited.value = null
+      if (revisited.value !== null && steps.value[revisited.value]?.title !== title)
+        revisited.value = null
       return
     }
     if (!linksByPage.get(here.title)?.has(title)) {

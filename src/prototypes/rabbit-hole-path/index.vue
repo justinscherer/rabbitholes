@@ -146,6 +146,30 @@ function titleFromQuery(): string | null {
   return raw ? raw.replace(/_/g, ' ') : null
 }
 
+/*
+ * ── Arriving with a trail (`?trail=A|B|C`) ──
+ * Another prototype (the Wikipedia portal map) can open an article with the
+ * articles the reader explored there, in order and ending with this one:
+ * the trail starts on, already holding them. Read once, then dropped from
+ * the address so Back and refresh don't start it again.
+ */
+function trailFromQuery(): string[] | undefined {
+  const value = route.query.trail
+  const raw = Array.isArray(value) ? value[0] : value
+  if (!raw) return undefined
+  const titles = raw
+    .split('|')
+    .map((t) => t.replace(/_/g, ' ').trim())
+    .filter(Boolean)
+  return titles.length ? titles : undefined
+}
+const seedTrail = trailFromQuery()
+if (route.query.trail !== undefined) {
+  const query = { ...route.query }
+  delete query.trail
+  void router.replace({ query })
+}
+
 const {
   steps,
   trail,
@@ -160,12 +184,14 @@ const {
   setLinks,
   end,
   start,
-} = useRabbitHole(titleFromQuery() ?? START_ARTICLE, branching)
+} = useRabbitHole(titleFromQuery() ?? START_ARTICLE, branching, seedTrail)
 
 const { paths } = useClickstream(article)
 /** The step before this one in the reader's own trail, to compare with everyone else's. */
 const cameFrom = computed(() =>
-  ended.value || offPath.value ? null : (trail.value[steps.value[current.value]?.parent ?? -1] ?? null),
+  ended.value || offPath.value
+    ? null
+    : (trail.value[steps.value[current.value]?.parent ?? -1] ?? null),
 )
 
 provideChromeSearchHandlers({
@@ -305,7 +331,9 @@ function onSave() {
 const savedHole = computed(() => {
   const id = route.query.hole
   if (typeof id !== 'string') return null
-  return loadCollections().find((c) => c.createdAt === id && c.name !== SAVED_PAGES_COLLECTION) ?? null
+  return (
+    loadCollections().find((c) => c.createdAt === id && c.name !== SAVED_PAGES_COLLECTION) ?? null
+  )
 })
 const savedSteps = computed<Step[]>(
   () => savedHole.value?.articles.map((title, i) => ({ title, parent: i ? i - 1 : null })) ?? [],
@@ -630,7 +658,6 @@ function onArticleClick(event: MouseEvent) {
 
     <CdxToastContainer />
 
-
     <CdxDialog
       v-model:open="stopDialogOpen"
       title="End this session?"
@@ -806,8 +833,12 @@ function onArticleClick(event: MouseEvent) {
 
 [data-skin='mobile'] .cdx-toast-container .cdx-toast.cdx-toast-enter-from,
 [data-skin='mobile'] .cdx-toast-container .cdx-toast.cdx-toast-leave-to,
-[data-skin='mobile'] .cdx-toast-container .cdx-toast.cdx-toast-leave-active-system.cdx-toast-leave-to,
-[data-skin='mobile'] .cdx-toast-container .cdx-toast.cdx-toast-leave-active-user.cdx-toast-leave-to {
+[data-skin='mobile']
+  .cdx-toast-container
+  .cdx-toast.cdx-toast-leave-active-system.cdx-toast-leave-to,
+[data-skin='mobile']
+  .cdx-toast-container
+  .cdx-toast.cdx-toast-leave-active-user.cdx-toast-leave-to {
   transform: translateY(8px);
 }
 </style>
